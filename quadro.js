@@ -405,6 +405,83 @@ function ligarArrastar(area) {
 // =========================================================
 let sortables = [];
 
+// ---------- Celular: uma lista por vez ----------
+const telaCelular = window.matchMedia('(max-width: 700px)');
+const ehCelular = () => telaCelular.matches;
+// Índice da lista mostrada no celular (começa na "A fazer")
+let listaCelular = Number(localStorage.getItem('quadro-lista-celular'));
+function indiceCelular() {
+  if (!Number.isInteger(listaCelular) || listaCelular < 0 || listaCelular >= listas.length) {
+    const i = listas.findIndex((l) => l.status_vinculado === 'aberta');
+    listaCelular = i === -1 ? 0 : i;
+  }
+  return listaCelular;
+}
+function mostrarListaCelular(i) {
+  if (i < 0 || i >= listas.length) return;
+  listaCelular = i;
+  localStorage.setItem('quadro-lista-celular', i);
+  foco.lista = i;
+  desenhar();
+}
+function desenharAbasListas() {
+  const nav = el('abas-listas');
+  nav.innerHTML = '';
+  const atual = indiceCelular();
+  listas.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = i === atual ? 'atual' : '';
+    b.style.setProperty('--cor-lista', l.cor || '#a78bfa');
+    b.append(l.nome);
+    const c = document.createElement('span');
+    c.className = 'cont';
+    c.textContent = visiveisDaLista(l.id).length;
+    b.append(c);
+    b.addEventListener('click', () => mostrarListaCelular(i));
+    nav.appendChild(b);
+  });
+  nav.querySelector('.atual')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+// Deslizar o dedo para o lado troca de lista
+let toqueInicio = null;
+el('quadro').addEventListener('touchstart', (e) => {
+  if (!ehCelular() || e.touches.length !== 1) return;
+  toqueInicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+el('quadro').addEventListener('touchend', (e) => {
+  if (!toqueInicio || !ehCelular()) return;
+  const dx = e.changedTouches[0].clientX - toqueInicio.x;
+  const dy = e.changedTouches[0].clientY - toqueInicio.y;
+  toqueInicio = null;
+  if (Math.abs(dx) > 70 && Math.abs(dy) < 50) mostrarListaCelular(indiceCelular() + (dx < 0 ? 1 : -1));
+}, { passive: true });
+telaCelular.addEventListener('change', () => desenhar());
+el('btn-filtros').addEventListener('click', () => el('filtros-caixa').classList.toggle('abertos'));
+
+// Botão "mover para" do cartão (celular): lista as outras listas
+function abrirMover(id) {
+  const t = tarefas.get(id);
+  if (!t) return;
+  const atual = listaEfetiva(t);
+  el('mv-titulo').textContent = t.titulo;
+  const caixa = el('mv-opcoes');
+  caixa.innerHTML = '';
+  listas.filter((l) => l !== atual).forEach((l) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.setProperty('--cor-lista', l.cor || '#a78bfa');
+    b.textContent = l.nome;
+    b.addEventListener('click', async () => {
+      el('dlg-mover').close();
+      await moverCartao(id, l.id, 0);
+      avisar(`Movido para ${l.nome}.`);
+    });
+    caixa.appendChild(b);
+  });
+  el('dlg-mover').showModal();
+}
+
 function desenhar() {
   sortables.forEach((s) => s.destroy());
   sortables = [];
@@ -415,6 +492,14 @@ function desenhar() {
 
   listas.forEach((lista, i) => quadro.appendChild(desenharLista(lista, i)));
   quadro.appendChild(desenharNovaLista());
+  if (ehCelular()) {   // uma lista por vez; arrastar fica desligado (mover é pelo botão)
+    const atual = indiceCelular();
+    quadro.querySelectorAll('.lista').forEach((x, i) => x.classList.toggle('atual', i === atual));
+    desenharAbasListas();
+    sortables.forEach((s) => s.option('disabled', true));
+    atualizarPilulaCronometro();
+    return;
+  }
 
   // Arrastar listas inteiras pelo cabeçalho
   sortables.push(Sortable.create(quadro, {
@@ -569,6 +654,16 @@ function desenharCartao(t, dentroDeGrupo = false) {
   }
   if (t.fonte === 'claude') selo('Claude', 'claude', 'Gravada pelo Claude');
   if (badges.children.length) c.appendChild(badges);
+
+  // Celular: botão para mover sem arrastar
+  const mover = document.createElement('button');
+  mover.type = 'button';
+  mover.className = 'btn-mover';
+  mover.textContent = '⇄';
+  mover.title = 'Mover para outra lista';
+  mover.setAttribute('aria-label', 'Mover para outra lista');
+  mover.addEventListener('click', (e) => { e.stopPropagation(); abrirMover(t.id); });
+  c.appendChild(mover);
 
   c.addEventListener('click', () => { focarCartao(t.id); abrirCartao(t.id); });
   return c;

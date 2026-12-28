@@ -7,14 +7,20 @@
 
 // Troque este número sempre que publicar uma versão nova do app,
 // assim o celular descarta a cópia antiga.
-const VERSAO = 'v14';
+const VERSAO = 'v15';
 const CACHE = 'minha-eisenhower-' + VERSAO;
 
 const ARQUIVOS_DO_APP = [
   './',
   './index.html',
-  './estilo.css?v=14',
-  './app.js?v=14',
+  './estilo.css?v=15',
+  './app.js?v=15',
+  './quadro.html',
+  './quadro.css?v=5',
+  './quadro.js?v=6',
+  './projetos.html',
+  './projetos.css?v=2',
+  './projetos.js?v=2',
   './manifest.webmanifest',
   './icone-192.png',
   './icone-512.png',

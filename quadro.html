@@ -7,7 +7,7 @@
   <link rel="icon" href="icone-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="quadro.css?v=4">
+  <link rel="stylesheet" href="quadro.css?v=5">
 </head>
 <body>
 
@@ -32,7 +32,8 @@
 
       <div class="areas" id="areas" role="tablist" title="Trocar área (A)"></div>
 
-      <div class="filtros">
+      <button type="button" class="icone" id="btn-filtros" title="Mostrar filtros">⚲ Filtros</button>
+      <div class="filtros" id="filtros-caixa">
         <input id="busca" type="search" placeholder="Buscar… ( / )" autocomplete="off">
         <select id="filtro-categoria" title="Filtrar por categoria">
           <option value="">Todas as categorias</option>
@@ -67,6 +68,9 @@
     </header>
 
     <p class="aviso" id="aviso" hidden></p>
+
+    <!-- No celular: uma lista por vez; estas abas trocam a lista (ou deslize para o lado) -->
+    <nav class="abas-listas" id="abas-listas" aria-label="Listas"></nav>
 
     <div class="quadro" id="quadro"></div>
   </div>
@@ -147,6 +151,16 @@
     </form>
   </dialog>
 
+  <!-- ===== MOVER CARTÃO (celular) ===== -->
+  <dialog id="dlg-mover" class="dlg-pequeno">
+    <form method="dialog">
+      <h2>Mover para</h2>
+      <p class="suave" id="mv-titulo"></p>
+      <div class="mover-opcoes" id="mv-opcoes"></div>
+      <div class="linha-botoes"><button type="submit">Cancelar</button></div>
+    </form>
+  </dialog>
+
   <!-- ===== MENU DA LISTA ===== -->
   <dialog id="dlg-lista" class="dlg-pequeno">
     <form method="dialog">
@@ -224,6 +238,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15/Sortable.min.js"></script>
-  <script src="quadro.js?v=5"></script>
+  <script src="quadro.js?v=6"></script>
 </body>
 </html>

@@ -238,8 +238,15 @@ function projetosVisiveis() {
     ORDEM_SITUACAO.indexOf(a.status) - ORDEM_SITUACAO.indexOf(b.status) || a.ordem - b.ordem || a.id - b.id);
 }
 
+// Celular: o detalhe abre como sanfona, logo abaixo do projeto tocado
+const telaCelular = window.matchMedia('(max-width: 800px)');
+const ehCelular = () => telaCelular.matches;
+telaCelular.addEventListener('change', () => desenhar());
+
 function desenharListaProjetos() {
   const caixa = el('projetos');
+  const det = el('detalhe');
+  if (caixa.contains(det)) document.querySelector('.colunas').appendChild(det);   // tira antes de limpar a lista
   caixa.innerHTML = '';
   const lista = projetosVisiveis();
   if (!lista.length) { caixa.append(h('p', { class: 'grupo-status' }, 'Nenhum projeto com esse filtro.')); return; }
@@ -261,8 +268,11 @@ function desenharListaProjetos() {
     );
     caixa.append(h('div', {
       class: 'proj' + (p.id === selecionado ? ' ativo' : ''), 'data-id': p.id,
-      onclick: () => selecionar(p.id),
-    }, h('div', { class: 'nome' }, p.nome), linha.children.length ? linha : null, barraProgresso(r)));
+      // no celular, tocar de novo no projeto aberto fecha a sanfona
+      onclick: () => selecionar(ehCelular() && p.id === selecionado ? null : p.id),
+    }, h('div', { class: 'nome' }, h('span', { class: 'seta-sanfona' }, p.id === selecionado ? '▾ ' : '▸ '), p.nome),
+    linha.children.length ? linha : null, barraProgresso(r)));
+    if (ehCelular() && p.id === selecionado) caixa.append(det);
   });
 }
 
@@ -304,6 +314,7 @@ function desenharDetalhe() {
   const caixa = el('detalhe');
   caixa.innerHTML = '';
   const p = projetos.find((x) => x.id === selecionado);
+  caixa.hidden = ehCelular() && (!p || !projetosVisiveis().includes(p));
   if (!p) { caixa.append(h('p', { class: 'vazio-grande' }, 'Escolha um projeto à esquerda.')); return; }
 
   // Nome e campos
@@ -1133,6 +1144,7 @@ el('ordem-pendencias').addEventListener('change', (e) => {
   desenhar();
 });
 el('btn-ajuda').addEventListener('click', () => el('dlg-ajuda').showModal());
+el('btn-filtros').addEventListener('click', () => el('filtros-caixa').classList.toggle('abertos'));
 
 
 // =========================================================

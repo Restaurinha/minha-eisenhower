@@ -228,10 +228,46 @@ dialog::backdrop { background: rgba(30, 20, 60, .45); }
 .atalhos td:first-child { white-space: nowrap; }
 
 /* ---------- Celular ---------- */
+#btn-filtros, .abas-listas, .btn-mover { display: none; }
+.mover-opcoes { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.mover-opcoes button { text-align: left; padding: 12px 14px; font-weight: 700; background: #f6f4fc; border-left: 5px solid var(--cor-lista, #a78bfa); }
+
+/* ---------- Celular: uma lista por vez ---------- */
 @media (max-width: 700px) {
   .topo { gap: 6px; padding: 8px; }
-  #busca { width: 130px; }
-  .lista, .nova-lista { flex-basis: 84vw; }
+  .topo h1 { display: none; }
+  #btn-filtros { display: inline-block; min-width: 0; }
+  .filtros { display: none; flex-basis: 100%; }
+  .filtros.abertos { display: flex; }
+  .filtros input, .filtros select { flex: 1 1 45%; min-width: 0; }
+  #busca { width: auto; }
+  #btn-ajuda, #btn-opcoes { display: none; }
   .c-grade { grid-template-columns: 1fr; }
-  #btn-ajuda { display: none; }
+  #tela-quadro { height: 100dvh; }
+
+  .abas-listas {
+    display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none;
+  }
+  .abas-listas button {
+    flex: none; background: #ffffff40; color: #fff; font-weight: 800; padding: 8px 12px;
+    border-radius: 10px; border-bottom: 4px solid transparent; white-space: nowrap;
+  }
+  .abas-listas button.atual { background: #fff; color: var(--texto); border-bottom-color: var(--cor-lista, #a78bfa); }
+  .abas-listas .cont { opacity: .7; margin-left: 4px; }
+
+  .quadro { padding: 10px; overflow-x: hidden; touch-action: pan-y; }
+  .lista, .lista.recolhida { display: none; flex: 1 1 100%; max-height: 100%; }
+  .lista.atual { display: flex; }
+  .lista.recolhida .cartoes, .lista.recolhida .add-cartao { display: flex; }
+  .lista.recolhida h2 { writing-mode: horizontal-tb; }
+  .lista.recolhida .lista-cab { flex-direction: row; }
+  .nova-lista { display: none; }
+  .lista-cab { cursor: default; }
+  .cartao { padding: 10px 12px; padding-right: 48px; }
+  .cartao .titulo { font-size: 1rem; }
+  .btn-mover {
+    display: block; position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    background: #f1eefb; color: var(--destaque); font-weight: 800; padding: 8px 10px; border-radius: 8px;
+  }
+  .grupo-cab { padding: 9px 8px; font-size: .95rem; }
 }

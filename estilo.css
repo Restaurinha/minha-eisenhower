@@ -211,6 +211,7 @@ svg {
   border-radius: 14px;
 }
 .menu-item:hover { background: var(--fundo); }
+a.menu-item { text-decoration: none; }   /* Quadro e Projetos são páginas à parte */
 .menu-item.ativa { background: var(--destaque-claro); color: var(--destaque); }
 .menu-item .marca {
   width: 10px; height: 10px;

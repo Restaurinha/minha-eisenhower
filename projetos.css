@@ -20,6 +20,7 @@
 .proj:hover { border-color: #c4b5fd; }
 .proj.ativo { border-color: var(--destaque); box-shadow: 0 0 0 3px #7c3aed33; }
 .proj .nome { font-weight: 800; overflow-wrap: anywhere; }
+.seta-sanfona { display: none; color: var(--suave); }
 .proj .linha { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: .75rem; font-weight: 700; color: var(--suave); }
 .prog { display: flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 700; color: var(--suave); }
 .prog .barra-progresso { flex: 1; }
@@ -128,11 +129,54 @@
 
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .duas > div { display: flex; flex-direction: column; }
+#btn-filtros { display: none; }
+@media (max-width: 800px) {
+  #btn-filtros { display: inline-block; min-width: 0; }
+  .filtros { display: none; }
+  .filtros.abertos { display: flex; }
+}
 .dlg-pequeno input, .dlg-pequeno select { width: 100%; }
 
+/* ---------- Celular: lista com sanfona, letra e toque maiores ---------- */
 @media (max-width: 800px) {
+  body { font-size: 1.02rem; }
+  .aba { padding: 10px; }
   .colunas { grid-template-columns: 1fr; }
+  .topo h1 { display: none; }
+  .topo .areas { order: 10; flex-basis: 100%; }
+  .topo .areas button { flex: 1; padding: 8px 6px; }
+  .filtros { flex-basis: 100%; }
+  .filtros input, .filtros select { flex: 1 1 45%; min-width: 0; }
+  #busca { width: auto; }
+  #btn-ajuda { display: none; }
+  .seta-sanfona { display: inline; }
+  .proj { padding: 12px 14px; }
+  .proj .nome { font-size: 1.05rem; }
+  .proj.ativo { border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+  .lista-projetos .detalhe { margin: -4px 0 6px; padding: 12px; border-radius: 0 0 14px 14px; border-top: 3px solid var(--destaque); }
+  .det-nome { font-size: 1.2rem; }
   .det-campos { grid-template-columns: 1fr 1fr; }
-  .rotina { grid-template-columns: 1fr; }
+  .det-campos select, .det-campos input { padding: 9px 8px; }
+  .secao-cab { flex-wrap: wrap; }
+  .secao-cab select { flex-basis: 100%; order: 3; }
+  .tarefas li { flex-wrap: wrap; padding: 10px 6px; font-size: 1rem; }
+  .tarefas li input[type="checkbox"] { width: 22px; height: 22px; }
+  .tarefas .t-titulo { flex: 1 1 60%; }
+  .tarefas .t-info { flex-basis: 100%; justify-content: flex-start; padding-left: 30px; font-size: .78rem; }
+  .tarefas .t-pauta { font-size: 1.2rem; padding: 2px 8px; }
+  .add-tarefa input, .form-linha input { padding: 10px; font-size: 1rem; }
+  .historico .h-texto { font-size: 1rem; }
+  .historico li button { visibility: visible; }
+
+  .painel { padding: 12px; }
+  .painel h3 { font-size: 1.08rem; }
+  .painel .bloco h4 { font-size: 1rem; }
+  .painel-cab button { padding: 10px 14px; }
+  .pessoas button { padding: 10px 14px; font-size: 1rem; }
+  .resumo-pessoa .num-card { flex: 1 1 40%; min-width: 0; }
+  .rotina { grid-template-columns: 1fr; padding: 12px 10px; }
+  .rotina .r-titulo { font-size: 1.05rem; }
   .rotina .r-slots { grid-row: auto; grid-column: 1; flex-wrap: wrap; }
+  .slot { padding: 10px 12px; font-size: .85rem; flex: 1; }
+  .ponto-h { width: 20px; height: 20px; }
 }

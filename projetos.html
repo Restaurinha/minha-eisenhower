@@ -7,8 +7,8 @@
   <link rel="icon" href="icone-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="quadro.css?v=4">
-  <link rel="stylesheet" href="projetos.css?v=1">
+  <link rel="stylesheet" href="quadro.css?v=5">
+  <link rel="stylesheet" href="projetos.css?v=2">
 </head>
 <body>
 
@@ -36,7 +36,8 @@
         <button type="button" data-aba="equipe" title="Rotinas da equipe (3)">Equipe</button>
       </div>
 
-      <div class="filtros">
+      <button type="button" class="icone" id="btn-filtros" title="Mostrar filtros">⚲ Filtros</button>
+      <div class="filtros" id="filtros-caixa">
         <input id="busca" type="search" placeholder="Buscar… ( / )" autocomplete="off">
         <select id="filtro-escopo" title="Filtrar por escopo (S)">
           <option value="">Todos os escopos</option>
@@ -269,6 +270,6 @@
   <datalist id="lista-pessoas"></datalist>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="projetos.js?v=1"></script>
+  <script src="projetos.js?v=2"></script>
 </body>
 </html>
