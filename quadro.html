@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quadro · Minha Eisenhower</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="quadro.css?v=1">
+</head>
+<body>
+
+  <!-- ===== LOGIN (só aparece se você não estiver logado neste navegador) ===== -->
+  <main id="tela-login" class="login" hidden>
+    <h1>Quadro</h1>
+    <p class="sub">Entre com o mesmo usuário do app.</p>
+    <form id="form-login">
+      <input id="email" type="email" placeholder="E-mail" autocomplete="username" required>
+      <input id="senha" type="password" placeholder="Senha" autocomplete="current-password" required>
+      <button type="submit" id="btn-entrar" class="primario">Entrar</button>
+      <p class="msg-erro" id="msg-login"></p>
+    </form>
+  </main>
+
+  <!-- ===== QUADRO ===== -->
+  <div id="tela-quadro" hidden>
+    <header class="topo">
+      <a href="./" class="voltar" title="Voltar para o app">← App</a>
+      <h1>Quadro</h1>
+
+      <div class="areas" id="areas" role="tablist" title="Trocar área (A)"></div>
+
+      <div class="filtros">
+        <input id="busca" type="search" placeholder="Buscar… ( / )" autocomplete="off">
+        <select id="filtro-categoria" title="Filtrar por categoria">
+          <option value="">Todas as categorias</option>
+        </select>
+        <div class="chips-q" id="filtro-quadrante" title="Filtrar por quadrante">
+          <button type="button" data-q="1" class="q1">1</button>
+          <button type="button" data-q="2" class="q2">2</button>
+          <button type="button" data-q="3" class="q3">3</button>
+          <button type="button" data-q="4" class="q4">4</button>
+          <button type="button" data-q="0" class="q0" title="Sem quadrante">–</button>
+        </div>
+      </div>
+
+      <button type="button" id="cron-pilula" class="cron-pilula" hidden title="Pausar cronômetro">
+        <span class="ponto"></span><span id="cron-titulo"></span><strong id="cron-tempo">00:00:00</strong> ⏸
+      </button>
+
+      <button type="button" class="icone" id="btn-opcoes" title="Opções">⚙</button>
+      <button type="button" class="icone" id="btn-ajuda" title="Atalhos (?)">?</button>
+    </header>
+
+    <p class="aviso" id="aviso" hidden></p>
+
+    <div class="quadro" id="quadro"></div>
+  </div>
+
+  <!-- ===== CARTÃO ABERTO ===== -->
+  <dialog id="dlg-cartao" class="dlg-cartao">
+    <form method="dialog" id="form-cartao">
+      <div class="dlg-topo">
+        <select id="c-lista" title="Mover para a lista"></select>
+        <span class="fonte-claude" id="c-fonte" hidden title="Gravada pelo Claude">gravada pelo Claude</span>
+        <button type="button" class="icone" id="c-fechar" title="Fechar (Esc)">✕</button>
+      </div>
+
+      <textarea id="c-titulo" class="c-titulo" rows="1" placeholder="Título"></textarea>
+
+      <div class="c-grade">
+        <div class="c-principal">
+          <label class="rotulo">Quadrante</label>
+          <div class="chips-q grande" id="c-quadrante">
+            <button type="button" data-q="1" class="q1" title="Fazer agora (1)">1 Fazer</button>
+            <button type="button" data-q="2" class="q2" title="Agendar (2)">2 Agendar</button>
+            <button type="button" data-q="3" class="q3" title="Delegar (3)">3 Delegar</button>
+            <button type="button" data-q="4" class="q4" title="Eliminar (4)">4 Eliminar</button>
+          </div>
+
+          <label class="rotulo" for="c-descricao">Descrição</label>
+          <textarea id="c-descricao" rows="4" placeholder="Adicione uma descrição…"></textarea>
+
+          <label class="rotulo">Checklist <span id="c-check-cont" class="suave"></span></label>
+          <div class="barra-progresso"><div id="c-check-barra"></div></div>
+          <ul id="c-checklist" class="checklist"></ul>
+          <input id="c-nova-sub" type="text" placeholder="Adicionar item e Enter">
+        </div>
+
+        <aside class="c-lateral">
+          <label class="rotulo" for="c-categoria">Categoria</label>
+          <select id="c-categoria"></select>
+
+          <label class="rotulo" for="c-prazo">Prazo</label>
+          <input id="c-prazo" type="date">
+
+          <label class="rotulo" for="c-lembrete">Lembrete</label>
+          <input id="c-lembrete" type="datetime-local">
+
+          <label class="rotulo">Tempo gasto</label>
+          <div class="c-tempo">
+            <button type="button" id="c-play" class="play">▶ Iniciar</button>
+            <span id="c-tempo-total" class="suave">0 min</span>
+          </div>
+
+          <div class="c-acoes">
+            <button type="button" id="c-concluir" class="primario">✓ Concluir</button>
+            <button type="button" id="c-apagar" class="perigo">Apagar</button>
+          </div>
+          <p class="msg-erro" id="c-msg"></p>
+        </aside>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== MENU DA LISTA ===== -->
+  <dialog id="dlg-lista" class="dlg-pequeno">
+    <form method="dialog">
+      <h2>Lista</h2>
+      <label class="rotulo" for="l-nome">Nome</label>
+      <input id="l-nome" type="text">
+      <label class="rotulo" for="l-status">Ao soltar um cartão aqui, a tarefa fica</label>
+      <select id="l-status">
+        <option value="">(não muda o status)</option>
+        <option value="aberta">Aberta</option>
+        <option value="em_andamento">Em andamento</option>
+        <option value="aguardando_terceiro">Aguardando terceiro</option>
+        <option value="concluida">Concluída</option>
+      </select>
+      <label class="rotulo">Cor</label>
+      <div class="cores" id="l-cores"></div>
+      <div class="linha-botoes">
+        <button type="button" id="l-esq" title="Mover a lista para a esquerda">← Mover</button>
+        <button type="button" id="l-dir" title="Mover a lista para a direita">Mover →</button>
+      </div>
+      <div class="linha-botoes">
+        <button type="button" id="l-apagar" class="perigo">Apagar lista</button>
+        <button type="button" id="l-cancelar">Cancelar</button>
+        <button type="button" id="l-salvar" class="primario">Salvar</button>
+      </div>
+      <p class="msg-erro" id="l-msg"></p>
+    </form>
+  </dialog>
+
+  <!-- ===== OPÇÕES ===== -->
+  <dialog id="dlg-opcoes" class="dlg-pequeno">
+    <form method="dialog">
+      <h2>Opções do quadro</h2>
+      <label class="opcao">
+        <input type="checkbox" id="op-cron-fazendo">
+        Ao mover um cartão para uma lista "em andamento" (ex.: Fazendo), ligar o cronômetro dele
+      </label>
+      <label class="opcao">
+        Mostrar na lista de concluídas os últimos
+        <input type="number" id="op-dias-feito" min="1" max="90" class="num"> dias
+      </label>
+      <div class="linha-botoes">
+        <button type="submit" class="primario">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== AJUDA DE ATALHOS ===== -->
+  <dialog id="dlg-ajuda" class="dlg-pequeno">
+    <form method="dialog">
+      <h2>Atalhos de teclado</h2>
+      <table class="atalhos">
+        <tr><td><kbd>←</kbd><kbd>→</kbd> ou <kbd>H</kbd><kbd>L</kbd></td><td>Andar entre listas</td></tr>
+        <tr><td><kbd>↑</kbd><kbd>↓</kbd> ou <kbd>K</kbd><kbd>J</kbd></td><td>Andar entre cartões</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Abrir o cartão</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Novo cartão na lista atual</td></tr>
+        <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Mover cartão para a lista anterior / próxima</td></tr>
+        <tr><td><kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd></td><td>Subir / descer cartão na lista</td></tr>
+        <tr><td><kbd>1</kbd>–<kbd>4</kbd>, <kbd>0</kbd></td><td>Definir quadrante / tirar quadrante</td></tr>
+        <tr><td><kbd>Espaço</kbd></td><td>Play / pause do cronômetro</td></tr>
+        <tr><td><kbd>C</kbd></td><td>Concluir (vai para a lista de concluídas)</td></tr>
+        <tr><td><kbd>D</kbd></td><td>Abrir o cartão no prazo</td></tr>
+        <tr><td><kbd>/</kbd> ou <kbd>F</kbd></td><td>Buscar</td></tr>
+        <tr><td><kbd>A</kbd></td><td>Trocar área (Trabalho / Pessoal)</td></tr>
+        <tr><td><kbd>Shift</kbd>+<kbd>N</kbd></td><td>Nova lista</td></tr>
+        <tr><td><kbd>E</kbd></td><td>Editar a lista atual</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Fechar / cancelar</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Esta ajuda</td></tr>
+      </table>
+      <div class="linha-botoes"><button type="submit" class="primario">Fechar</button></div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15/Sortable.min.js"></script>
+  <script src="quadro.js?v=1"></script>
+</body>
+</html>
