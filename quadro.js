@@ -779,6 +779,7 @@ function abrirCartao(id, campoInicial) {
   el('c-concluir').textContent = t.status === 'concluida' ? '↺ Reabrir' : '✓ Concluir';
 
   el('dlg-cartao').showModal();
+  ajustarAlturaTitulo();   // só dá para medir a altura com a janela aberta
   carregarChecklist();
   carregarTempoTotal();
   if (campoInicial) el(campoInicial).focus();
