@@ -559,7 +559,12 @@ async function moverCartao(id, listaDestinoId, posVisivel, categoria) {
   const lista = listas.find((l) => l.id === listaDestinoId);
   if (!t || !lista) return;
   const agrupada = listaAgrupada(lista);
-  if (agrupada && categoria === undefined) categoria = t.categoria_id ?? null;
+  if (agrupada && categoria === undefined) {
+    // veio pelo teclado ou pela janela: fica no grupo dele, e o grupo abre para o cartão aparecer
+    categoria = t.categoria_id ?? null;
+    gruposAbertos.add(chaveGrupo(categoria));
+    salvarGrupos();
+  }
 
   // 1) Nova ordem completa da lista de destino.
   // Na lista agrupada, a posição conta só entre os cartões do grupo.
@@ -1277,7 +1282,7 @@ document.addEventListener('keydown', (e) => {
   if (el('tela-quadro').hidden) return;
   if (document.querySelector('dialog[open]')) return;          // janela aberta: o teclado é dela
   const alvo = e.target;
-  if (alvo.matches('input, textarea, select, [contenteditable]')) return;
+  if (alvo.matches?.('input, textarea, select, [contenteditable]')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
 
   const k = e.key;
