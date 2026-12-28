@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projetos · Minha Eisenhower</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="quadro.css?v=4">
+  <link rel="stylesheet" href="projetos.css?v=1">
+</head>
+<body>
+
+  <!-- ===== LOGIN (só aparece se você não estiver logado neste navegador) ===== -->
+  <main id="tela-login" class="login" hidden>
+    <h1>Projetos</h1>
+    <p class="sub">Entre com o mesmo usuário do app.</p>
+    <form id="form-login">
+      <input id="email" type="email" placeholder="E-mail" autocomplete="username" required>
+      <input id="senha" type="password" placeholder="Senha" autocomplete="current-password" required>
+      <button type="submit" id="btn-entrar" class="primario">Entrar</button>
+      <p class="msg-erro" id="msg-login"></p>
+    </form>
+  </main>
+
+  <div id="tela-projetos" hidden>
+    <header class="topo">
+      <a href="./" class="voltar" title="Voltar para o app">← App</a>
+      <a href="quadro.html" class="voltar" title="Abrir o quadro">Quadro</a>
+      <h1>Projetos</h1>
+
+      <div class="areas" id="abas" role="tablist">
+        <button type="button" data-aba="projetos" title="Projetos (1)">Projetos</button>
+        <button type="button" data-aba="pauta" title="Pauta com o gerente (2)">Pauta</button>
+        <button type="button" data-aba="equipe" title="Rotinas da equipe (3)">Equipe</button>
+      </div>
+
+      <div class="filtros">
+        <input id="busca" type="search" placeholder="Buscar… ( / )" autocomplete="off">
+        <select id="filtro-escopo" title="Filtrar por escopo (S)">
+          <option value="">Todos os escopos</option>
+          <option value="pcp">Escopo PCP</option>
+          <option value="melhoria">Melhoria contínua</option>
+        </select>
+        <select id="filtro-status" title="Quais projetos mostrar">
+          <option value="abertos">Ativos, ideias e pausados</option>
+          <option value="ativo">Só ativos</option>
+          <option value="concluido">Concluídos</option>
+          <option value="todos">Todos</option>
+        </select>
+        <select id="filtro-idade" title="Mostrar só pendências abertas há mais tempo">
+          <option value="0">Pendências de qualquer idade</option>
+          <option value="7">Abertas há 7 dias ou mais</option>
+          <option value="30">Abertas há 30 dias ou mais</option>
+          <option value="60">Abertas há 60 dias ou mais</option>
+        </select>
+        <select id="ordem-pendencias" title="Ordem das pendências (O)">
+          <option value="prazo">Ordem: prazo</option>
+          <option value="idade">Ordem: mais antigas primeiro</option>
+        </select>
+      </div>
+
+      <button type="button" class="icone" id="btn-ajuda" title="Atalhos (?)">?</button>
+    </header>
+
+    <p class="aviso" id="aviso" hidden></p>
+
+    <!-- ---------- ABA PROJETOS ---------- -->
+    <section id="aba-projetos" class="aba">
+      <div class="colunas">
+        <aside class="lista-projetos">
+          <button type="button" id="btn-novo-projeto" class="novo">+ Novo projeto <kbd>N</kbd></button>
+          <div id="projetos"></div>
+        </aside>
+        <article class="detalhe" id="detalhe">
+          <p class="vazio-grande">Escolha um projeto à esquerda.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ---------- ABA PAUTA ---------- -->
+    <section id="aba-pauta" class="aba" hidden>
+      <div class="painel">
+        <div class="painel-cab">
+          <h2>Pauta para o one-on-one com o gerente</h2>
+          <button type="button" id="btn-copiar-pauta" class="primario" title="Copiar a pauta como texto (P)">Copiar pauta</button>
+        </div>
+        <p class="suave">Entra aqui: as pendências marcadas "Levar pro one-on-one", os projetos parados e o que está esperando alguém. Quando já conversou, tire a marca.</p>
+        <div id="pauta"></div>
+      </div>
+    </section>
+
+    <!-- ---------- ABA EQUIPE ---------- -->
+    <section id="aba-equipe" class="aba" hidden>
+      <div class="painel">
+        <div class="painel-cab">
+          <div class="pessoas" id="pessoas" title="Trocar pessoa (← →)"></div>
+          <button type="button" id="btn-copiar-equipe" title="Copiar a pauta desta pessoa (P)">Copiar pauta</button>
+          <button type="button" id="btn-nova-rotina" class="primario" title="Nova rotina (N)">+ Rotina</button>
+        </div>
+        <div id="equipe"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== PROJETO NOVO ===== -->
+  <dialog id="dlg-projeto" class="dlg-pequeno">
+    <form method="dialog" id="form-projeto">
+      <h2>Novo projeto</h2>
+      <label class="rotulo" for="np-nome">Nome</label>
+      <input id="np-nome" type="text" required>
+      <label class="rotulo" for="np-area">Área</label>
+      <select id="np-area"></select>
+      <label class="rotulo" for="np-escopo">Escopo</label>
+      <select id="np-escopo">
+        <option value="">(sem escopo)</option>
+        <option value="pcp">Escopo PCP</option>
+        <option value="melhoria">Melhoria contínua</option>
+      </select>
+      <label class="rotulo" for="np-status">Situação</label>
+      <select id="np-status">
+        <option value="ideia">Ideia</option>
+        <option value="ativo" selected>Ativo</option>
+        <option value="pausado">Pausado</option>
+      </select>
+      <div class="linha-botoes">
+        <button type="button" id="np-cancelar">Cancelar</button>
+        <button type="submit" class="primario">Criar</button>
+      </div>
+      <p class="msg-erro" id="np-msg"></p>
+    </form>
+  </dialog>
+
+  <!-- ===== FRENTE ===== -->
+  <dialog id="dlg-frente" class="dlg-pequeno">
+    <form method="dialog" id="form-frente">
+      <h2 id="fr-titulo">Frente</h2>
+      <label class="rotulo" for="fr-nome">Nome</label>
+      <input id="fr-nome" type="text" required>
+      <label class="rotulo" for="fr-lado">Lado</label>
+      <select id="fr-lado">
+        <option value="interno">Nosso lado (interno)</option>
+        <option value="fornecedor">Lado do fornecedor</option>
+      </select>
+      <label class="rotulo" for="fr-responsavel">Responsável</label>
+      <input id="fr-responsavel" type="text" list="lista-pessoas" placeholder="Quem acompanha">
+      <label class="rotulo" for="fr-quem">Quem precisa fazer</label>
+      <input id="fr-quem" type="text" list="lista-pessoas" placeholder="Ex.: Engenharia">
+      <div class="linha-botoes">
+        <button type="button" id="fr-apagar" class="perigo">Apagar frente</button>
+        <button type="button" id="fr-cancelar">Cancelar</button>
+        <button type="submit" class="primario">Salvar</button>
+      </div>
+      <p class="msg-erro" id="fr-msg"></p>
+    </form>
+  </dialog>
+
+  <!-- ===== TAREFA (edição rápida) ===== -->
+  <dialog id="dlg-tarefa" class="dlg-pequeno">
+    <form method="dialog" id="form-tarefa">
+      <h2>Pendência</h2>
+      <label class="rotulo" for="tf-titulo">Título</label>
+      <input id="tf-titulo" type="text" required>
+      <label class="rotulo" for="tf-frente">Frente</label>
+      <select id="tf-frente"></select>
+      <div class="duas">
+        <div>
+          <label class="rotulo" for="tf-status">Status</label>
+          <select id="tf-status">
+            <option value="aberta">Aberta</option>
+            <option value="em_andamento">Em andamento</option>
+            <option value="aguardando_terceiro">Esperando alguém</option>
+            <option value="concluida">Concluída</option>
+          </select>
+        </div>
+        <div>
+          <label class="rotulo" for="tf-prazo">Prazo</label>
+          <input id="tf-prazo" type="date">
+        </div>
+      </div>
+      <label class="rotulo" for="tf-responsavel">Responsável</label>
+      <input id="tf-responsavel" type="text" list="lista-pessoas">
+      <label class="opcao"><input type="checkbox" id="tf-pauta"> Levar pro one-on-one com o gerente</label>
+      <div class="linha-botoes">
+        <button type="button" id="tf-desligar" class="perigo" title="Tira do projeto, a pendência continua no app">Tirar do projeto</button>
+        <button type="button" id="tf-cancelar">Cancelar</button>
+        <button type="submit" class="primario">Salvar</button>
+      </div>
+      <p class="msg-erro" id="tf-msg"></p>
+    </form>
+  </dialog>
+
+  <!-- ===== ROTINA ===== -->
+  <dialog id="dlg-rotina" class="dlg-pequeno">
+    <form method="dialog" id="form-rotina">
+      <h2 id="ro-titulo-dlg">Rotina</h2>
+      <label class="rotulo" for="ro-titulo">O que fazer</label>
+      <input id="ro-titulo" type="text" required>
+      <label class="rotulo" for="ro-responsavel">Quem faz</label>
+      <input id="ro-responsavel" type="text" list="lista-pessoas" required>
+      <div class="duas">
+        <div>
+          <label class="rotulo" for="ro-frequencia">Repete</label>
+          <select id="ro-frequencia">
+            <option value="semanal">Toda semana</option>
+            <option value="mensal">Todo mês</option>
+            <option value="trimestral">A cada 3 meses</option>
+            <option value="semestral">A cada 6 meses</option>
+            <option value="anual">Todo ano</option>
+          </select>
+        </div>
+        <div>
+          <label class="rotulo" for="ro-vezes">Vezes por período</label>
+          <input id="ro-vezes" type="number" min="1" max="31" value="1">
+        </div>
+      </div>
+      <div id="ro-bloco-semana">
+        <label class="rotulo" for="ro-dia-semana">Até que dia da semana</label>
+        <select id="ro-dia-semana">
+          <option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option>
+          <option value="4">Quinta</option><option value="5" selected>Sexta</option>
+        </select>
+      </div>
+      <div id="ro-bloco-mes">
+        <label class="rotulo" for="ro-dia-mes">Até que dia do mês <span class="suave">(vazio = fim do período)</span></label>
+        <input id="ro-dia-mes" type="number" min="1" max="31">
+      </div>
+      <label class="rotulo" for="ro-inicio">Começa em</label>
+      <input id="ro-inicio" type="date">
+      <label class="rotulo" for="ro-descricao">Detalhe</label>
+      <input id="ro-descricao" type="text">
+      <label class="opcao"><input type="checkbox" id="ro-rascunho"> Rascunho (falta confirmar com a pessoa)</label>
+      <label class="opcao"><input type="checkbox" id="ro-ativa" checked> Ativa</label>
+      <div class="linha-botoes">
+        <button type="button" id="ro-apagar" class="perigo">Apagar</button>
+        <button type="button" id="ro-cancelar">Cancelar</button>
+        <button type="submit" class="primario">Salvar</button>
+      </div>
+      <p class="msg-erro" id="ro-msg"></p>
+    </form>
+  </dialog>
+
+  <!-- ===== AJUDA DE ATALHOS ===== -->
+  <dialog id="dlg-ajuda" class="dlg-pequeno">
+    <form method="dialog">
+      <h2>Atalhos de teclado</h2>
+      <table class="atalhos">
+        <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Projetos / Pauta / Equipe</td></tr>
+        <tr><td><kbd>↑</kbd><kbd>↓</kbd> ou <kbd>K</kbd><kbd>J</kbd></td><td>Trocar de projeto</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Novo projeto (na Equipe: nova rotina)</td></tr>
+        <tr><td><kbd>T</kbd></td><td>Nova pendência no projeto</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Nova frente</td></tr>
+        <tr><td><kbd>H</kbd></td><td>Nova nota no histórico</td></tr>
+        <tr><td><kbd>L</kbd></td><td>Novo link</td></tr>
+        <tr><td><kbd>E</kbd></td><td>Editar nome do projeto</td></tr>
+        <tr><td><kbd>S</kbd></td><td>Trocar filtro de escopo</td></tr>
+        <tr><td><kbd>O</kbd></td><td>Ordenar pendências por prazo / mais antigas primeiro</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Copiar pauta (Pauta e Equipe)</td></tr>
+        <tr><td><kbd>←</kbd><kbd>→</kbd></td><td>Trocar pessoa (Equipe)</td></tr>
+        <tr><td><kbd>/</kbd></td><td>Buscar</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Fechar / sair do campo</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Esta ajuda</td></tr>
+      </table>
+      <div class="linha-botoes"><button type="submit" class="primario">Fechar</button></div>
+    </form>
+  </dialog>
+
+  <datalist id="lista-pessoas"></datalist>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="projetos.js?v=1"></script>
+</body>
+</html>

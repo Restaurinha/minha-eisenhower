@@ -13,7 +13,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="estilo.css?v=13">
+  <link rel="stylesheet" href="estilo.css?v=14">
 </head>
 <body>
 
@@ -303,6 +303,13 @@
       <label for="dlg-categoria">Categoria</label>
       <select id="dlg-categoria"></select>
 
+      <label for="dlg-projeto">Projeto</label>
+      <select id="dlg-projeto"></select>
+      <div id="bloco-frente" hidden>
+        <label for="dlg-frente">Frente</label>
+        <select id="dlg-frente"></select>
+      </div>
+
       <label>Quadrante <small>(toque de novo para voltar à caixa de entrada)</small></label>
       <div class="escolha-quadrante" id="dlg-quadrantes">
         <button type="button" class="q1" data-q="1">1. Fazer agora</button>
@@ -380,6 +387,6 @@
   <!-- Biblioteca de arrastar e soltar (funciona com o dedo no celular) -->
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15/Sortable.min.js"></script>
 
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

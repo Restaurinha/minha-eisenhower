@@ -7,7 +7,7 @@
   <link rel="icon" href="icone-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="quadro.css?v=3">
+  <link rel="stylesheet" href="quadro.css?v=4">
 </head>
 <body>
 
@@ -27,6 +27,7 @@
   <div id="tela-quadro" hidden>
     <header class="topo">
       <a href="./" class="voltar" title="Voltar para o app">← App</a>
+      <a href="projetos.html" class="voltar" title="Projetos, pauta e equipe">Projetos</a>
       <h1>Quadro</h1>
 
       <div class="areas" id="areas" role="tablist" title="Trocar área (A)"></div>
@@ -35,6 +36,18 @@
         <input id="busca" type="search" placeholder="Buscar… ( / )" autocomplete="off">
         <select id="filtro-categoria" title="Filtrar por categoria">
           <option value="">Todas as categorias</option>
+        </select>
+        <select id="filtro-escopo" title="Filtrar por escopo (tarefa de projeto herda do projeto)">
+          <option value="">Todos os escopos</option>
+          <option value="pcp">Escopo PCP</option>
+          <option value="melhoria">Melhoria contínua</option>
+          <option value="sem">Sem escopo</option>
+        </select>
+        <select id="filtro-idade" title="Mostrar só as abertas há mais tempo">
+          <option value="0">Qualquer idade</option>
+          <option value="7">Abertas há 7+ dias</option>
+          <option value="30">Abertas há 30+ dias</option>
+          <option value="60">Abertas há 60+ dias</option>
         </select>
         <div class="chips-q" id="filtro-quadrante" title="Filtrar por quadrante">
           <button type="button" data-q="1" class="q1">1</button>
@@ -91,6 +104,26 @@
         <aside class="c-lateral">
           <label class="rotulo" for="c-categoria">Categoria</label>
           <select id="c-categoria"></select>
+
+          <label class="rotulo" for="c-projeto">Projeto</label>
+          <select id="c-projeto"></select>
+          <div id="bloco-frente">
+            <label class="rotulo" for="c-frente">Frente</label>
+            <select id="c-frente"></select>
+          </div>
+
+          <label class="rotulo" for="c-escopo">Escopo</label>
+          <select id="c-escopo">
+            <option value="">(sem escopo)</option>
+            <option value="pcp">Escopo PCP</option>
+            <option value="melhoria">Melhoria contínua</option>
+          </select>
+          <span id="c-escopo-herdado" class="suave" hidden></span>
+
+          <label class="rotulo" for="c-responsavel">Responsável</label>
+          <input id="c-responsavel" type="text" placeholder="Quem faz">
+
+          <label class="opcao"><input type="checkbox" id="c-pauta"> Levar pro one-on-one</label>
 
           <label class="rotulo" for="c-prazo">Prazo</label>
           <input id="c-prazo" type="date">
@@ -191,6 +224,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15/Sortable.min.js"></script>
-  <script src="quadro.js?v=4"></script>
+  <script src="quadro.js?v=5"></script>
 </body>
 </html>

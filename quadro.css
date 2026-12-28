@@ -127,6 +127,7 @@ kbd {
 .etiqueta.q2 { background: var(--q2-fundo); color: var(--q2); }
 .etiqueta.q3 { background: var(--q3-fundo); color: var(--q3); }
 .etiqueta.q4 { background: var(--q4-fundo); color: var(--q4); }
+.etiqueta.projeto { background: #f1eefb; color: var(--suave); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cartao .titulo { font-weight: 600; font-size: .93rem; overflow-wrap: anywhere; }
 .cartao .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; font-size: .75rem; color: var(--suave); font-weight: 700; }
 .badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px; border-radius: 5px; }

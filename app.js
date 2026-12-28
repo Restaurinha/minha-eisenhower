@@ -9,6 +9,8 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let areaAtual = null;        // id da área (Trabalho / Pessoal)
 let abaAtual = 'captura';    // 'captura' ou 'matriz'
 let categorias = [];         // categorias ativas das duas áreas
+let projetos = [];           // projetos e frentes (tela Projetos): etiqueta no item e escolha na ficha
+let frentes = [];
 let tarefaAberta = null;     // tarefa que está na ficha
 let quadranteEscolhido = null;
 let cronometroAtivo = null;  // { id, tarefa_id, inicio, titulo } ou null
@@ -16,7 +18,7 @@ let cronometroAtivo = null;  // { id, tarefa_id, inicio, titulo } ou null
 // Colunas que buscamos de cada tarefa
 const CAMPOS_TAREFA =
   'id, titulo, descricao, quadrante, categoria_id, area_id, prazo, lembrete, ' +
-  'status, origem, solicitante, recorrencia, criado_em';
+  'status, origem, solicitante, recorrencia, criado_em, projeto_id, frente_id, escopo, responsavel';
 
 const el = (id) => document.getElementById(id);
 
@@ -121,6 +123,7 @@ async function abrirApp(usuario) {
   mostrarTela('app');
   await carregarAreas();
   await carregarCategorias();
+  await carregarProjetos();
   await carregarCronometroAtivo();
   await enviarFilaOffline();   // se ficou captura presa sem internet, envia agora
   await recarregarListas();
@@ -239,6 +242,31 @@ async function carregarCategorias() {
   }
   categorias = data;
   guardarLocal('cache-categorias', data);
+}
+
+async function carregarProjetos() {
+  try {
+    const [p, f] = await Promise.all([
+      db.from('projetos').select('id, nome, status').order('ordem'),
+      db.from('frentes').select('id, projeto_id, nome').order('ordem'),
+    ]);
+    if (p.error || f.error) throw p.error || f.error;
+    projetos = p.data;
+    frentes = f.data;
+    guardarLocal('cache-projetos', { projetos, frentes });
+  } catch (e) {
+    console.error('Erro ao carregar projetos:', e);
+    ({ projetos = [], frentes = [] } = lerLocal('cache-projetos', {}));
+  }
+}
+
+// Há quantos dias a pendência está aberta (criado_em é gravado ao incluir)
+function diasAberta(tarefa) {
+  const criada = new Date(tarefa.criado_em);
+  criada.setHours(12, 0, 0, 0);
+  const hoje = new Date();
+  hoje.setHours(12, 0, 0, 0);
+  return Math.round((hoje - criada) / 86400000);
 }
 
 // Cada aba tem sua seção e o título que aparece no cabeçalho
@@ -511,19 +539,28 @@ function preencherLista(lista, tarefas, textoVazio) {
     const detalhe = document.createElement('small');
     const partes = [];
     if (tarefa.recorrencia) partes.push('↻');
+    const projeto = projetos.find((p) => p.id === tarefa.projeto_id);
+    if (projeto) partes.push('◆ ' + projeto.nome);
     if (categoria) partes.push(categoria.nome);
     if (tarefa.status === 'aguardando_terceiro') partes.push('aguardando');
     if (tarefa.status === 'em_andamento') partes.push('em andamento');
-    if (!tarefa.prazo) {
-      partes.push(new Date(tarefa.criado_em)
-        .toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
-    }
     detalhe.textContent = partes.join(' · ');
+
+    // Idade: há quantos dias está aberta (30+ dias em destaque, 60+ em vermelho)
+    if (tarefa.criado_em) {
+      const dias = diasAberta(tarefa);
+      const idade = document.createElement('span');
+      idade.textContent = (partes.length ? ' · ' : '') + (dias === 0 ? 'aberta hoje' : `aberta há ${dias} d`);
+      idade.title = 'Incluída em ' + new Date(tarefa.criado_em).toLocaleDateString('pt-BR');
+      if (dias >= 60) idade.className = 'atrasada';
+      else if (dias >= 30) idade.className = 'antiga';
+      detalhe.appendChild(idade);
+    }
 
     if (tarefa.prazo) {
       const prazo = document.createElement('span');
       const atrasada = tarefa.prazo < hoje;  // datas 'AAAA-MM-DD' comparam como texto
-      prazo.textContent = (partes.length ? ' · ' : '') +
+      prazo.textContent = ' · ' +
         (atrasada ? 'atrasada ' : tarefa.prazo === hoje ? 'vence hoje ' : 'vence ') +
         prazoCurto(tarefa.prazo);
       if (atrasada || tarefa.prazo === hoje) prazo.className = 'atrasada';
@@ -570,6 +607,15 @@ async function abrirFicha(tarefa) {
     });
   select.value = tarefa.categoria_id ?? '';
 
+  // Projeto e frente (a frente só aparece com projeto escolhido)
+  const selProjeto = el('dlg-projeto');
+  selProjeto.innerHTML = '<option value="">Sem projeto</option>';
+  projetos
+    .filter((p) => p.status !== 'concluido' || p.id === tarefa.projeto_id)
+    .forEach((p) => selProjeto.add(new Option(p.nome, p.id)));
+  selProjeto.value = tarefa.projeto_id ?? '';
+  preencherFrentes(tarefa.projeto_id, tarefa.frente_id);
+
   marcarQuadrante();
   el('dlg-subtarefas').innerHTML = '';
   el('dlg-tempo-total').textContent = '...';
@@ -579,6 +625,17 @@ async function abrirFicha(tarefa) {
   // Estes dois vêm de outras tabelas, então carregam depois de abrir
   await Promise.all([carregarSubtarefas(), carregarTempoTotal()]);
 }
+
+function preencherFrentes(projetoId, frenteId) {
+  const sel = el('dlg-frente');
+  sel.innerHTML = '<option value="">Sem frente</option>';
+  frentes.filter((f) => f.projeto_id === projetoId).forEach((f) => sel.add(new Option(f.nome, f.id)));
+  sel.value = frenteId ?? '';
+  el('bloco-frente').hidden = !projetoId;
+}
+el('dlg-projeto').addEventListener('change', (e) => {
+  preencherFrentes(e.target.value ? Number(e.target.value) : null, null);
+});
 
 function marcarQuadrante() {
   document.querySelectorAll('#dlg-quadrantes button').forEach((b) => {
@@ -636,6 +693,8 @@ el('dlg-salvar').addEventListener('click', () => {
     origem,
     solicitante: origem === 'terceiro' ? (el('dlg-solicitante').value.trim() || null) : null,
     recorrencia: el('dlg-recorrencia').value || null,
+    projeto_id: el('dlg-projeto').value ? Number(el('dlg-projeto').value) : null,
+    frente_id: el('dlg-projeto').value && el('dlg-frente').value ? Number(el('dlg-frente').value) : null,
   };
 
   // Mudou o horário do lembrete? Então ele precisa poder apitar de novo.
@@ -723,6 +782,10 @@ async function criarProximaOcorrencia(tarefa) {
     origem: tarefa.origem,
     solicitante: tarefa.solicitante,
     recorrencia: tarefa.recorrencia,
+    projeto_id: tarefa.projeto_id ?? null,
+    frente_id: tarefa.frente_id ?? null,
+    escopo: tarefa.escopo ?? null,
+    responsavel: tarefa.responsavel ?? null,
     prazo: tarefa.prazo ? proximoPrazo : null,
     lembrete: proximoLembrete,
   }).select('id').single();

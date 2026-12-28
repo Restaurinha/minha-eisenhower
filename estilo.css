@@ -287,6 +287,7 @@ li.tarefa:active { opacity: .7; }
 li.tarefa.rodando { outline: 2px solid var(--ok); outline-offset: -2px; }
 li.tarefa small { display: block; color: var(--suave); margin-top: 4px; font-size: .8rem; }
 li.tarefa small .atrasada { color: var(--erro); font-weight: 600; }
+li.tarefa small .antiga { color: #b45309; font-weight: 600; }
 .bolinha {
   display: inline-block;
   width: 8px; height: 8px;

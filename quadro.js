@@ -16,7 +16,8 @@ const el = (id) => document.getElementById(id);
 
 const CAMPOS_TAREFA =
   'id, titulo, descricao, quadrante, categoria_id, area_id, prazo, lembrete, status, ' +
-  'origem, solicitante, recorrencia, criado_em, concluido_em, lista_id, posicao, fonte';
+  'origem, solicitante, recorrencia, criado_em, concluido_em, lista_id, posicao, fonte, ' +
+  'responsavel, projeto_id, frente_id, escopo, pauta';
 
 const QUADRANTES = { 1: 'Fazer agora', 2: 'Agendar', 3: 'Delegar', 4: 'Eliminar' };
 const CORES_LISTA = ['#94a3b8', '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ef4444', '#ec4899', '#14b8a6'];
@@ -35,11 +36,13 @@ const LISTAS_PADRAO = [
 let areas = [];
 let areaAtual = null;
 let categorias = [];
+let projetos = [];             // para a etiqueta do projeto no cartão (tela Projetos)
+let frentes = [];
 let listas = [];               // listas da área atual, em ordem
 let tarefas = new Map();       // id → tarefa
 let checklistResumo = {};      // tarefa_id → { total, feitas }
 let cronometroAtivo = null;    // { id, tarefa_id, inicio, titulo }
-let filtro = { busca: '', categoria: '', quadrantes: new Set() };
+let filtro = { busca: '', categoria: '', quadrantes: new Set(), escopo: '', idade: 0 };
 let foco = { lista: 0, cartao: null, grupo: null };   // para navegar pelo teclado
 // Grupos por categoria abertos na lista "A fazer" (o resto fica recolhido).
 // Chave: "área:categoria" (categoria 0 = sem categoria). Guardado neste navegador.
@@ -119,6 +122,7 @@ async function abrirQuadro() {
   el('tela-quadro').hidden = false;
   await carregarAreas();
   await carregarCategorias();
+  await carregarProjetos();
   await carregarArea();
 }
 
@@ -164,6 +168,22 @@ async function carregarCategorias() {
   categorias = data;
   desenharFiltroCategorias();
 }
+
+// Projetos e frentes: só para mostrar no cartão e escolher na janela
+async function carregarProjetos() {
+  const [p, f] = await Promise.all([
+    db.from('projetos').select('id, nome, escopo, status, area_id').order('ordem'),
+    db.from('frentes').select('id, projeto_id, nome').order('ordem'),
+  ]);
+  if (p.error || f.error) return console.error('Erro ao carregar projetos', p.error || f.error);
+  projetos = p.data;
+  frentes = f.data;
+}
+const projetoDe = (t) => projetos.find((p) => p.id === t.projeto_id);
+const frenteDe = (t) => frentes.find((f) => f.id === t.frente_id);
+// Tarefa de projeto herda o escopo do projeto; tarefa solta tem o próprio
+const escopoDaTarefa = (t) => (t.projeto_id ? projetoDe(t)?.escopo : t.escopo) || '';
+const idadeDias = (t) => Math.round((new Date(hojeISO() + 'T12:00:00') - new Date(t.criado_em.slice(0, 10) + 'T12:00:00')) / 86400000);
 
 function desenharFiltroCategorias() {
   const sel = el('filtro-categoria');
@@ -260,8 +280,11 @@ function cartoesDaLista(listaId) {
 function passaFiltro(t) {
   if (filtro.categoria && String(t.categoria_id) !== filtro.categoria) return false;
   if (filtro.quadrantes.size && !filtro.quadrantes.has(t.quadrante ?? 0)) return false;
+  if (filtro.escopo === 'sem' && escopoDaTarefa(t)) return false;
+  if (filtro.escopo && filtro.escopo !== 'sem' && escopoDaTarefa(t) !== filtro.escopo) return false;
+  if (filtro.idade && (t.status === 'concluida' || idadeDias(t) < filtro.idade)) return false;
   if (filtro.busca) {
-    const texto = `${t.titulo} ${t.descricao || ''} ${t.solicitante || ''}`.toLowerCase();
+    const texto = `${t.titulo} ${t.descricao || ''} ${t.solicitante || ''} ${projetoDe(t)?.nome || ''} ${t.responsavel || ''}`.toLowerCase();
     if (!texto.includes(filtro.busca)) return false;
   }
   return true;
@@ -276,7 +299,7 @@ const visiveisDaLista = (listaId) => cartoesDaLista(listaId).filter(passaFiltro)
 // ficam separados por categoria, cada grupo com seta para recolher.
 const listaAgrupada = (lista) => lista?.status_vinculado === 'aberta';
 const chaveGrupo = (categoriaId) => `${areaAtual}:${categoriaId ?? 0}`;
-const filtroLigado = () => !!(filtro.busca || filtro.categoria || filtro.quadrantes.size);
+const filtroLigado = () => !!(filtro.busca || filtro.categoria || filtro.quadrantes.size || filtro.escopo || filtro.idade);
 
 // Grupo está aberto? Com filtro ligado, abre sozinho os que têm resultado
 function grupoAberto(categoriaId, qtdVisivel) {
@@ -493,6 +516,15 @@ function desenharCartao(t, dentroDeGrupo = false) {
     e.textContent = cat.nome;
     etiquetas.appendChild(e);
   }
+  const proj = projetoDe(t);
+  if (proj) {   // etiqueta discreta do projeto (e da frente)
+    const e = document.createElement('span');
+    e.className = 'etiqueta projeto';
+    const fr = frenteDe(t);
+    e.textContent = '◆ ' + proj.nome + (fr ? ' › ' + fr.nome : '');
+    e.title = 'Projeto' + (fr ? ' › frente' : '');
+    etiquetas.appendChild(e);
+  }
   if (t.quadrante) {
     const e = document.createElement('span');
     e.className = 'etiqueta q' + t.quadrante;
@@ -528,6 +560,13 @@ function desenharCartao(t, dentroDeGrupo = false) {
   const r = checklistResumo[t.id];
   if (r?.total) selo(`☑ ${r.feitas}/${r.total}`, r.feitas === r.total ? 'completo' : '', 'Checklist');
   if (t.origem === 'terceiro' && t.solicitante) selo('👤 ' + t.solicitante, '', 'Pedido por');
+  if (t.responsavel) selo('→ ' + t.responsavel, '', 'Responsável');
+  if (t.pauta) selo('🗣', '', 'Levar pro one-on-one com o gerente');
+  if (t.status !== 'concluida') {   // há quantos dias está aberta
+    const d = idadeDias(t);
+    selo(d === 0 ? 'hoje' : `${d} d`, d >= 60 ? 'atrasado' : d >= 30 ? 'hoje' : '',
+      `Aberta há ${d} dia(s), incluída em ${new Date(t.criado_em).toLocaleDateString('pt-BR')}`);
+  }
   if (t.fonte === 'claude') selo('Claude', 'claude', 'Gravada pelo Claude');
   if (badges.children.length) c.appendChild(badges);
 
@@ -666,6 +705,7 @@ async function criarProximaOcorrencia(t) {
     categoria_id: t.categoria_id, quadrante: t.quadrante, origem: t.origem,
     solicitante: t.solicitante, recorrencia: t.recorrencia,
     prazo: t.prazo ? prazo : null, lembrete,
+    projeto_id: t.projeto_id, frente_id: t.frente_id, escopo: t.escopo, responsavel: t.responsavel,
   }).select('id').single();
   if (error) return erro('Erro ao criar a próxima repetição', error);
   const { data: subs } = await db.from('subtarefas').select('texto, ordem').eq('tarefa_id', t.id);
@@ -900,6 +940,9 @@ function abrirCartao(id, campoInicial) {
 
   el('c-prazo').value = t.prazo || '';
   el('c-lembrete').value = paraCampoLocal(t.lembrete);
+  preencherProjetoNaJanela(t);
+  el('c-responsavel').value = t.responsavel || '';
+  el('c-pauta').checked = !!t.pauta;
   marcarQuadrante();
   atualizarBotaoPlay();
   el('c-concluir').textContent = t.status === 'concluida' ? '↺ Reabrir' : '✓ Concluir';
@@ -933,6 +976,36 @@ async function salvarCampo(campo, valor) {
   const ok = await atualizarCampos(cartaoAberto.id, campos);
   if (!ok) el('c-msg').textContent = 'Não consegui salvar.';
 }
+
+// Projeto, frente e escopo na janela do cartão
+function preencherProjetoNaJanela(t) {
+  const sp = el('c-projeto');
+  sp.innerHTML = '<option value="">(sem projeto)</option>';
+  projetos.filter((p) => p.status !== 'concluido' || p.id === t.projeto_id)
+    .forEach((p) => sp.add(new Option(p.nome, p.id)));
+  sp.value = t.projeto_id ?? '';
+  const sf = el('c-frente');
+  sf.innerHTML = '<option value="">(sem frente)</option>';
+  frentes.filter((f) => f.projeto_id === t.projeto_id).forEach((f) => sf.add(new Option(f.nome, f.id)));
+  sf.value = t.frente_id ?? '';
+  el('bloco-frente').hidden = !t.projeto_id;
+  // Escopo: tarefa de projeto herda; só a solta escolhe
+  const p = projetoDe(t);
+  el('c-escopo').hidden = !!p;
+  el('c-escopo-herdado').hidden = !p;
+  el('c-escopo-herdado').textContent = p ? 'herda do projeto: ' + ({ pcp: 'Escopo PCP', melhoria: 'Melhoria contínua' }[p.escopo] || 'sem escopo') : '';
+  el('c-escopo').value = t.escopo || '';
+}
+el('c-projeto').addEventListener('change', async (e) => {
+  const id = e.target.value ? Number(e.target.value) : null;
+  await salvarCampo('projeto_id', id);
+  if (cartaoAberto?.frente_id && frenteDe(cartaoAberto)?.projeto_id !== id) await salvarCampo('frente_id', null);
+  if (cartaoAberto) preencherProjetoNaJanela(cartaoAberto);
+});
+el('c-frente').addEventListener('change', (e) => salvarCampo('frente_id', e.target.value ? Number(e.target.value) : null));
+el('c-escopo').addEventListener('change', (e) => salvarCampo('escopo', e.target.value || null));
+el('c-responsavel').addEventListener('change', (e) => salvarCampo('responsavel', e.target.value.trim() || null));
+el('c-pauta').addEventListener('change', (e) => salvarCampo('pauta', e.target.checked));
 
 el('c-titulo').addEventListener('input', ajustarAlturaTitulo);
 el('c-titulo').addEventListener('keydown', (e) => {
@@ -1142,6 +1215,8 @@ el('busca').addEventListener('keydown', (e) => {
   if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
 });
 el('filtro-categoria').addEventListener('change', (e) => { filtro.categoria = e.target.value; desenhar(); });
+el('filtro-escopo').addEventListener('change', (e) => { filtro.escopo = e.target.value; desenhar(); });
+el('filtro-idade').addEventListener('change', (e) => { filtro.idade = Number(e.target.value) || 0; desenhar(); });
 el('filtro-quadrante').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -1341,7 +1416,7 @@ document.addEventListener('keydown', (e) => {
 // Voltou para a aba (ex.: mexeu no celular): recarrega para ficar igual
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !el('tela-quadro').hidden && !document.querySelector('dialog[open]')) {
-    carregarArea();
+    carregarProjetos().then(carregarArea);
   }
 });
 
