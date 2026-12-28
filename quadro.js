@@ -40,7 +40,11 @@ let tarefas = new Map();       // id → tarefa
 let checklistResumo = {};      // tarefa_id → { total, feitas }
 let cronometroAtivo = null;    // { id, tarefa_id, inicio, titulo }
 let filtro = { busca: '', categoria: '', quadrantes: new Set() };
-let foco = { lista: 0, cartao: null };   // para navegar pelo teclado
+let foco = { lista: 0, cartao: null, grupo: null };   // para navegar pelo teclado
+// Grupos por categoria abertos na lista "A fazer" (o resto fica recolhido).
+// Chave: "área:categoria" (categoria 0 = sem categoria). Guardado neste navegador.
+const gruposAbertos = new Set(JSON.parse(localStorage.getItem('quadro-grupos-abertos') || '[]'));
+const salvarGrupos = () => localStorage.setItem('quadro-grupos-abertos', JSON.stringify([...gruposAbertos]));
 let cartaoAberto = null;       // tarefa aberta na janela
 let listaEditando = null;      // lista aberta no menu de lista
 let ultimoChecklist = [];      // itens do checklist do cartão aberto
@@ -147,7 +151,7 @@ function desenharAreas() {
 async function trocarArea(id) {
   areaAtual = id;
   localStorage.setItem('quadro-area', id);
-  foco = { lista: 0, cartao: null };
+  foco = { lista: 0, cartao: null, grupo: null };
   desenharAreas();
   desenharFiltroCategorias();
   await carregarArea();
@@ -266,6 +270,114 @@ const visiveisDaLista = (listaId) => cartoesDaLista(listaId).filter(passaFiltro)
 
 
 // =========================================================
+// 6b. GRUPOS POR CATEGORIA (só na lista ligada ao status "aberta")
+// =========================================================
+// A lista "A fazer" é onde as pendências acumulam, então lá os cartões
+// ficam separados por categoria, cada grupo com seta para recolher.
+const listaAgrupada = (lista) => lista?.status_vinculado === 'aberta';
+const chaveGrupo = (categoriaId) => `${areaAtual}:${categoriaId ?? 0}`;
+const filtroLigado = () => !!(filtro.busca || filtro.categoria || filtro.quadrantes.size);
+
+// Grupo está aberto? Com filtro ligado, abre sozinho os que têm resultado
+function grupoAberto(categoriaId, qtdVisivel) {
+  return gruposAbertos.has(chaveGrupo(categoriaId)) || (filtroLigado() && qtdVisivel > 0);
+}
+
+function alternarGrupo(categoriaId) {
+  const chave = chaveGrupo(categoriaId);
+  if (gruposAbertos.has(chave)) gruposAbertos.delete(chave); else gruposAbertos.add(chave);
+  salvarGrupos();
+  desenhar();
+}
+
+// Monta os grupos: "Sem categoria" primeiro, depois as categorias da área.
+// Sem filtro, mostra também os grupos vazios (servem para soltar cartões).
+function gruposDaLista(lista) {
+  const visiveis = visiveisDaLista(lista.id);
+  const grupos = [{ categoriaId: null, nome: 'Sem categoria', cor: null }];
+  categorias.filter((c) => c.area_id === areaAtual)
+    .forEach((c) => grupos.push({ categoriaId: c.id, nome: c.nome, cor: c.cor }));
+  // cartão com categoria de outra área ou desativada também ganha grupo
+  visiveis.forEach((t) => {
+    if (t.categoria_id != null && !grupos.some((g) => g.categoriaId === t.categoria_id)) {
+      const c = categorias.find((x) => x.id === t.categoria_id);
+      grupos.push({ categoriaId: t.categoria_id, nome: c ? c.nome : 'Categoria desativada', cor: c?.cor });
+    }
+  });
+  grupos.forEach((g) => { g.cartoes = visiveis.filter((t) => (t.categoria_id ?? null) === g.categoriaId); });
+  return filtroLigado() ? grupos.filter((g) => g.cartoes.length) : grupos;
+}
+
+function desenharGrupo(lista, g) {
+  const aberto = grupoAberto(g.categoriaId, g.cartoes.length);
+  const caixa = document.createElement('div');
+  caixa.className = 'grupo';
+
+  const cab = document.createElement('div');
+  cab.className = 'grupo-cab';
+  cab.dataset.grupo = g.categoriaId ?? 0;
+  cab.classList.toggle('foco', foco.grupo === (g.categoriaId ?? 0) && listas[foco.lista]?.id === lista.id && !foco.cartao);
+  cab.title = 'Abrir / fechar (Enter ou G)';
+  const seta = document.createElement('span');
+  seta.className = 'seta';
+  seta.textContent = aberto ? '▾' : '▸';
+  const bolinha = document.createElement('span');
+  bolinha.className = 'bolinha';
+  bolinha.style.background = g.cor || 'var(--suave)';
+  const nome = document.createElement('span');
+  nome.className = 'nome';
+  nome.textContent = g.nome;
+  const cont = document.createElement('span');
+  cont.className = 'cont';
+  cont.textContent = g.cartoes.length;
+  const mais = document.createElement('button');
+  mais.type = 'button';
+  mais.textContent = '+';
+  mais.title = 'Novo cartão nesta categoria';
+  mais.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const add = document.querySelector(`.lista[data-lista="${lista.id}"] .add-cartao`);
+    if (add) abrirNovoCartao(lista, add, g.categoriaId);
+  });
+  cab.append(seta, bolinha, nome, cont, mais);
+  cab.addEventListener('click', () => alternarGrupo(g.categoriaId));
+
+  // Área dos cartões do grupo. Fechado, fica vazia mas ainda recebe
+  // cartões arrastados (cai no topo do grupo e muda a categoria).
+  const area = document.createElement('div');
+  area.className = 'grupo-cartoes' + (aberto ? '' : ' fechado');
+  area.dataset.lista = lista.id;
+  area.dataset.categoria = g.categoriaId ?? '';
+  if (aberto) g.cartoes.forEach((t) => area.appendChild(desenharCartao(t, true)));
+  ligarArrastar(area);
+
+  caixa.append(cab, area);
+  return caixa;
+}
+
+// Liga o arrastar de cartões num container (lista inteira ou grupo)
+function ligarArrastar(area) {
+  sortables.push(Sortable.create(area, {
+    group: 'cartoes', animation: 150,
+    delay: 180, delayOnTouchOnly: true,   // no celular, segurar um pouco para arrastar
+    ghostClass: 'sortable-ghost', dragClass: 'sortable-drag',
+    emptyInsertThreshold: 12,
+    onStart: () => document.body.classList.add('arrastando'),
+    onEnd: (ev) => {
+      document.body.classList.remove('arrastando');
+      const id = Number(ev.item.dataset.id);
+      const destino = Number(ev.to.dataset.lista);
+      if (ev.from === ev.to && ev.oldIndex === ev.newIndex) return;
+      // no grupo: '' = sem categoria; fora de grupo: undefined = não muda
+      const cat = ev.to.dataset.categoria;
+      const categoria = cat === undefined ? undefined : (cat === '' ? null : Number(cat));
+      moverCartao(id, destino, ev.newIndex, categoria);
+    },
+  }));
+}
+
+
+// =========================================================
 // 7. DESENHAR O QUADRO
 // =========================================================
 let sortables = [];
@@ -300,7 +412,7 @@ function desenharLista(lista, indice) {
   caixa.className = 'lista';
   caixa.dataset.lista = lista.id;
   caixa.style.setProperty('--cor-lista', lista.cor || '#a78bfa');
-  caixa.classList.toggle('foco', indice === foco.lista && !foco.cartao);
+  caixa.classList.toggle('foco', indice === foco.lista && !foco.cartao && foco.grupo === null);
   caixa.classList.toggle('recolhida', lista.recolhida);
 
   const visiveis = visiveisDaLista(lista.id);
@@ -337,23 +449,17 @@ function desenharLista(lista, indice) {
     titulo.after(v);
   }
 
-  // Cartões
+  // Cartões: na lista agrupada vão dentro dos grupos de categoria
   const area = document.createElement('div');
   area.className = 'cartoes';
   area.dataset.lista = lista.id;
-  visiveis.forEach((t) => area.appendChild(desenharCartao(t)));
-
-  sortables.push(Sortable.create(area, {
-    group: 'cartoes', animation: 150,
-    delay: 180, delayOnTouchOnly: true,   // no celular, segurar um pouco para arrastar
-    ghostClass: 'sortable-ghost', dragClass: 'sortable-drag',
-    onEnd: (ev) => {
-      const id = Number(ev.item.dataset.id);
-      const destino = Number(ev.to.dataset.lista);
-      if (ev.from === ev.to && ev.oldIndex === ev.newIndex) return;
-      moverCartao(id, destino, ev.newIndex);
-    },
-  }));
+  if (listaAgrupada(lista)) {
+    area.classList.add('agrupada');
+    gruposDaLista(lista).forEach((g) => area.appendChild(desenharGrupo(lista, g)));
+  } else {
+    visiveis.forEach((t) => area.appendChild(desenharCartao(t)));
+    ligarArrastar(area);
+  }
 
   // Adicionar cartão
   const add = document.createElement('div');
@@ -368,7 +474,7 @@ function desenharLista(lista, indice) {
   return caixa;
 }
 
-function desenharCartao(t) {
+function desenharCartao(t, dentroDeGrupo = false) {
   const c = document.createElement('article');
   c.className = 'cartao';
   c.dataset.id = t.id;
@@ -380,7 +486,7 @@ function desenharCartao(t) {
   const etiquetas = document.createElement('div');
   etiquetas.className = 'etiquetas';
   const cat = categorias.find((x) => x.id === t.categoria_id);
-  if (cat) {
+  if (cat && !dentroDeGrupo) {   // dentro do grupo a categoria já está no cabeçalho
     const e = document.createElement('span');
     e.className = 'etiqueta';
     e.style.background = cat.cor || 'var(--suave)';
@@ -446,21 +552,30 @@ function desenharNovaLista() {
 // =========================================================
 // posVisivel = posição entre os cartões VISÍVEIS da lista de destino.
 // Com filtro ligado, os escondidos mantêm o lugar deles.
-async function moverCartao(id, listaDestinoId, posVisivel) {
+// categoria: só na lista agrupada. É a categoria do grupo onde o cartão
+// caiu (null = sem categoria); se vier undefined, o cartão fica no grupo dele.
+async function moverCartao(id, listaDestinoId, posVisivel, categoria) {
   const t = tarefas.get(id);
   const lista = listas.find((l) => l.id === listaDestinoId);
   if (!t || !lista) return;
+  const agrupada = listaAgrupada(lista);
+  if (agrupada && categoria === undefined) categoria = t.categoria_id ?? null;
 
-  // 1) Nova ordem completa da lista de destino
+  // 1) Nova ordem completa da lista de destino.
+  // Na lista agrupada, a posição conta só entre os cartões do grupo.
   const completa = cartoesDaLista(lista.id).filter((x) => x.id !== id);
-  const visiveis = completa.filter(passaFiltro);
+  let visiveis = completa.filter(passaFiltro);
+  if (agrupada) visiveis = visiveis.filter((x) => (x.categoria_id ?? null) === categoria);
   let indice = completa.length;
   if (posVisivel < visiveis.length) indice = completa.indexOf(visiveis[posVisivel]);
+  else if (agrupada && visiveis.length) indice = completa.indexOf(visiveis.at(-1)) + 1;
   completa.splice(indice, 0, t);
 
   // 2) Status: a lista pode estar ligada a um status
   const statusAntes = t.status;
   const campos = { lista_id: lista.id };
+  // Soltou em outro grupo: troca a categoria
+  if (agrupada && categoria !== (t.categoria_id ?? null)) campos.categoria_id = categoria;
   const novoStatus = lista.status_vinculado ?? (t.status === 'concluida' ? 'aberta' : t.status);
   if (novoStatus !== t.status) {
     campos.status = novoStatus;
@@ -482,6 +597,7 @@ async function moverCartao(id, listaDestinoId, posVisivel) {
   });
 
   foco.cartao = id;
+  foco.grupo = null;
   foco.lista = listas.indexOf(lista);
   desenhar();
 
@@ -568,11 +684,13 @@ async function atualizarCampos(id, campos) {
 // =========================================================
 // 9. NOVO CARTÃO E NOVA LISTA
 // =========================================================
-function abrirNovoCartao(lista, caixa) {
+// categoria: undefined = usa o filtro (se tiver); null = sem categoria; número = essa
+function abrirNovoCartao(lista, caixa, categoria) {
   caixa.innerHTML = '';
   const txt = document.createElement('textarea');
   txt.rows = 2;
-  txt.placeholder = 'Título do cartão (Enter salva, Esc cancela)';
+  const nomeCat = categoria ? categorias.find((c) => c.id === categoria)?.nome : null;
+  txt.placeholder = (nomeCat ? `Novo cartão em ${nomeCat}` : 'Título do cartão') + ' (Enter salva, Esc cancela)';
   const linha = document.createElement('div');
   linha.className = 'linha';
   const ok = document.createElement('button');
@@ -587,10 +705,10 @@ function abrirNovoCartao(lista, caixa) {
     const titulo = txt.value.trim();
     if (!titulo) return;
     txt.value = '';
-    await criarCartao(lista, titulo);
+    await criarCartao(lista, titulo, categoria);
     // continua com a caixinha aberta para gravar vários seguidos (como no Trello)
     const nova = document.querySelector(`.lista[data-lista="${lista.id}"] .add-cartao`);
-    if (nova) abrirNovoCartao(lista, nova);
+    if (nova) abrirNovoCartao(lista, nova, categoria);
   };
   ok.addEventListener('click', salvar);
   cancelar.addEventListener('click', desenhar);
@@ -600,7 +718,7 @@ function abrirNovoCartao(lista, caixa) {
   });
 }
 
-async function criarCartao(lista, titulo) {
+async function criarCartao(lista, titulo, categoria) {
   const existentes = cartoesDaLista(lista.id);
   const ultima = existentes.length ? (existentes[existentes.length - 1].posicao ?? existentes.length * 1000) : 0;
   const status = lista.status_vinculado || 'aberta';
@@ -611,12 +729,15 @@ async function criarCartao(lista, titulo) {
     posicao: ultima + 1000,
     status,
     concluido_em: status === 'concluida' ? new Date().toISOString() : null,
-    categoria_id: filtro.categoria ? Number(filtro.categoria) : null,
+    categoria_id: categoria !== undefined ? categoria : (filtro.categoria ? Number(filtro.categoria) : null),
   };
   const { data, error } = await db.from('tarefas').insert(nova).select(CAMPOS_TAREFA).single();
   if (error) return erro('Erro ao criar cartão', error);
   tarefas.set(data.id, data);
   foco.cartao = data.id;
+  foco.grupo = null;
+  // na lista agrupada, abre o grupo do cartão novo para ele aparecer
+  if (listaAgrupada(lista)) { gruposAbertos.add(chaveGrupo(data.categoria_id)); salvarGrupos(); }
   desenhar();
 }
 
@@ -649,7 +770,7 @@ function abrirNovaLista(caixa) {
       .select('id, nome, ordem, cor, status_vinculado, recolhida, area_id').single();
     if (error) return erro('Erro ao criar lista', error);
     listas.push(data);
-    foco = { lista: listas.length - 1, cartao: null };
+    foco = { lista: listas.length - 1, cartao: null, grupo: null };
     desenhar();
   });
 }
@@ -1046,49 +1167,67 @@ el('btn-ajuda').addEventListener('click', () => el('dlg-ajuda').showModal());
 // =========================================================
 // 15. TECLADO
 // =========================================================
+// A navegação usa o que está NA TELA (DOM): cartões e, na lista agrupada,
+// também os cabeçalhos dos grupos. Assim grupo fechado é pulado sozinho.
+function limparFoco() {
+  document.querySelectorAll('.cartao.foco, .lista.foco, .grupo-cab.foco').forEach((x) => x.classList.remove('foco'));
+}
+const caixaDaLista = (i) => document.querySelector(`.lista[data-lista="${listas[i]?.id}"]`);
+// itens navegáveis da lista i, na ordem da tela
+const itensDaLista = (i) => [...(caixaDaLista(i)?.querySelectorAll('.cartao, .grupo-cab') ?? [])];
+
 function focarCartao(id) {
   foco.cartao = id;
+  foco.grupo = null;
   const t = tarefas.get(id);
   const lista = t && listaEfetiva(t);
   if (lista) foco.lista = listas.indexOf(lista);
-  document.querySelectorAll('.cartao.foco, .lista.foco').forEach((x) => x.classList.remove('foco'));
+  limparFoco();
   const c = document.querySelector(`.cartao[data-id="${id}"]`);
   if (c) { c.classList.add('foco'); c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
 
-function focarLista(i) {
-  foco.lista = Math.max(0, Math.min(listas.length - 1, i));
-  const vis = visiveisDaLista(listas[foco.lista]?.id);
+function focarGrupo(i, chave) {
+  foco.lista = i;
   foco.cartao = null;
-  document.querySelectorAll('.cartao.foco, .lista.foco').forEach((x) => x.classList.remove('foco'));
-  return vis;
+  foco.grupo = chave;
+  limparFoco();
+  const cab = caixaDaLista(i)?.querySelector(`.grupo-cab[data-grupo="${chave}"]`);
+  if (cab) { cab.classList.add('foco'); cab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
 
-function idsVisiveis(i) { return visiveisDaLista(listas[i]?.id).map((t) => t.id); }
+function focarItem(i, item) {
+  if (item.classList.contains('cartao')) focarCartao(Number(item.dataset.id));
+  else focarGrupo(i, Number(item.dataset.grupo));
+}
+
+// índice do item focado dentro da lista atual (-1 se nenhum)
+function indiceFocado() {
+  return itensDaLista(foco.lista).findIndex((x) => x.classList.contains('foco'));
+}
 
 function andarHorizontal(passo) {
   if (!listas.length) return;
-  const atualIds = idsVisiveis(foco.lista);
-  const pos = Math.max(0, atualIds.indexOf(foco.cartao));
+  const pos = Math.max(0, indiceFocado());
   let i = foco.lista + passo;
-  // pula listas recolhidas
-  while (listas[i]?.recolhida) i += passo;
+  while (listas[i]?.recolhida) i += passo;   // pula listas recolhidas
   if (i < 0 || i >= listas.length) return;
-  const vis = focarLista(i);
-  if (vis.length) focarCartao(vis[Math.min(pos, vis.length - 1)].id);
+  const itens = itensDaLista(i);
+  if (itens.length) focarItem(i, itens[Math.min(pos, itens.length - 1)]);
   else {
-    const caixa = document.querySelector(`.lista[data-lista="${listas[i].id}"]`);
-    caixa?.classList.add('foco');
-    caixa?.scrollIntoView({ inline: 'nearest' });
+    foco = { lista: i, cartao: null, grupo: null };
+    limparFoco();
+    caixaDaLista(i)?.classList.add('foco');
+    caixaDaLista(i)?.scrollIntoView({ inline: 'nearest' });
   }
 }
 
 function andarVertical(passo) {
-  const ids = idsVisiveis(foco.lista);
-  if (!ids.length) return;
-  const pos = ids.indexOf(foco.cartao);
-  const novo = pos === -1 ? 0 : Math.max(0, Math.min(ids.length - 1, pos + passo));
-  focarCartao(ids[novo]);
+  const itens = itensDaLista(foco.lista);
+  if (!itens.length) return;
+  const pos = indiceFocado();
+  const novo = pos === -1 ? 0 : Math.max(0, Math.min(itens.length - 1, pos + passo));
+  focarItem(foco.lista, itens[novo]);
 }
 
 function moverFocadoParaLista(passo) {
@@ -1098,13 +1237,40 @@ function moverFocadoParaLista(passo) {
   moverCartao(foco.cartao, listas[i].id, 0);
 }
 
+// Sobe/desce o cartão entre os vizinhos do mesmo container (lista ou grupo)
 function moverFocadoNaLista(passo) {
   if (!foco.cartao) return;
-  const ids = idsVisiveis(foco.lista);
+  const c = document.querySelector(`.cartao[data-id="${foco.cartao}"]`);
+  if (!c) return;
+  const ids = [...c.parentElement.querySelectorAll('.cartao')].map((x) => Number(x.dataset.id));
   const pos = ids.indexOf(foco.cartao);
   const novo = pos + passo;
-  if (pos === -1 || novo < 0 || novo >= ids.length) return;
+  if (novo < 0 || novo >= ids.length) return;
   moverCartao(foco.cartao, listas[foco.lista].id, novo);
+}
+
+// Categoria do grupo onde está o foco (grupo ou cartão dentro de grupo).
+// undefined = o foco não está numa lista agrupada.
+function categoriaDoFoco() {
+  if (!listaAgrupada(listas[foco.lista])) return undefined;
+  if (foco.grupo !== null) return foco.grupo || null;
+  const t = foco.cartao && tarefas.get(foco.cartao);
+  return t ? t.categoria_id ?? null : undefined;
+}
+
+// Abre todos os grupos da lista agrupada, ou fecha todos se algum estiver aberto
+function alternarTodosGrupos() {
+  const lista = listas.find(listaAgrupada);
+  if (!lista) return;
+  const chaves = gruposDaLista(lista).map((g) => chaveGrupo(g.categoriaId));
+  const algumAberto = chaves.some((k) => gruposAbertos.has(k));
+  chaves.forEach((k) => (algumAberto ? gruposAbertos.delete(k) : gruposAbertos.add(k)));
+  salvarGrupos();
+  if (foco.cartao && algumAberto) {   // o cartão focado sumiu: foco vai para o grupo dele
+    const t = tarefas.get(foco.cartao);
+    if (t && listaAgrupada(listaEfetiva(t))) { foco.grupo = t.categoria_id ?? 0; foco.cartao = null; }
+  }
+  desenhar();
 }
 
 document.addEventListener('keydown', (e) => {
@@ -1126,12 +1292,22 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'J') { feito(); moverFocadoNaLista(1); }
   else if (k === 'K') { feito(); moverFocadoNaLista(-1); }
   else if (k === 'Enter' && foco.cartao) { feito(); abrirCartao(foco.cartao); }
+  else if (k === 'Enter' && foco.grupo !== null) { feito(); alternarGrupo(foco.grupo || null); }
+  else if (k === 'g') {
+    // abre/fecha o grupo do foco; se fechar o grupo do cartão focado, o foco vai para o cabeçalho
+    const cat = categoriaDoFoco();
+    if (cat === undefined) return;
+    feito();
+    if (foco.cartao) { foco.grupo = cat ?? 0; foco.cartao = null; }
+    alternarGrupo(cat);
+  }
+  else if (k === 'G') { feito(); alternarTodosGrupos(); }
   else if (k === 'd' && foco.cartao) { feito(); abrirCartao(foco.cartao, 'c-prazo'); }
   else if (k === 'n') {
     feito();
     const lista = listas[foco.lista];
     const caixa = lista && document.querySelector(`.lista[data-lista="${lista.id}"] .add-cartao`);
-    if (caixa) abrirNovoCartao(lista, caixa);
+    if (caixa) abrirNovoCartao(lista, caixa, categoriaDoFoco());   // no grupo: já nasce na categoria dele
   }
   else if (k === 'N') { feito(); const c = document.querySelector('.nova-lista'); if (c) abrirNovaLista(c); }
   else if (k === 'e' && listas[foco.lista]) { feito(); abrirMenuLista(listas[foco.lista]); }
@@ -1152,7 +1328,8 @@ document.addEventListener('keydown', (e) => {
   else if (k === '?') { feito(); el('dlg-ajuda').showModal(); }
   else if (k === 'Escape') {
     foco.cartao = null;
-    document.querySelectorAll('.cartao.foco').forEach((x) => x.classList.remove('foco'));
+    foco.grupo = null;
+    limparFoco();
   }
 });
 

@@ -152,6 +152,28 @@ kbd {
 .nova-lista input { width: 100%; }
 .nova-lista .linha { display: flex; gap: 6px; margin-top: 6px; }
 
+/* ---------- Grupos por categoria (lista A fazer) ---------- */
+.cartoes.agrupada { gap: 6px; }
+.grupo { display: flex; flex-direction: column; gap: 6px; }
+.grupo-cab {
+  display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 8px;
+  cursor: pointer; font-weight: 800; font-size: .85rem; user-select: none;
+  border: 2px solid transparent;
+}
+.grupo-cab:hover { background: #0000000a; }
+.grupo-cab.foco { border-color: var(--destaque); background: #fff; }
+.grupo-cab .seta { width: 12px; color: var(--suave); }
+.grupo-cab .bolinha { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.grupo-cab .nome { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grupo-cab .cont { color: var(--suave); font-size: .8rem; }
+.grupo-cab button { background: transparent; color: var(--suave); padding: 0 6px; font-weight: 800; visibility: hidden; }
+.grupo-cab:hover button, .grupo-cab.foco button { visibility: visible; }
+.grupo-cab button:hover { background: #0000000d; }
+.grupo-cartoes { display: flex; flex-direction: column; gap: 8px; min-height: 4px; padding-left: 8px; border-left: 2px solid #ddd6fe; margin-left: 10px; }
+.grupo-cartoes.fechado { min-height: 0; border-left: none; }
+/* enquanto arrasta, todo grupo (até fechado) vira um alvo visível */
+.arrastando .grupo-cartoes { min-height: 26px; border: 2px dashed #c4b5fd; border-radius: 8px; }
+
 /* ---------- Janelas (dialog) ---------- */
 dialog { border: none; border-radius: 16px; padding: 0; box-shadow: 0 20px 60px rgba(30, 20, 60, .35); }
 dialog::backdrop { background: rgba(30, 20, 60, .45); }
