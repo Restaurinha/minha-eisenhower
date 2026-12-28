@@ -19,6 +19,7 @@
   --q4: #334155;  --q4-fundo: #e2e8f0;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; overscroll-behavior: none; }
 body {
   margin: 0;
@@ -61,7 +62,7 @@ kbd {
 .areas button { background: transparent; color: #fff; font-weight: 700; padding: 5px 12px; }
 .areas button.ativa { background: #fff; color: var(--destaque); }
 .filtros { display: flex; gap: 8px; align-items: center; flex: 1; flex-wrap: wrap; }
-.filtros input, .filtros select { border-color: transparent; background: #fffffff0; padding: 5px 8px; }
+.filtros input, .filtros select { border-color: transparent; background: #fffffff0; color: var(--texto); padding: 5px 8px; }
 #busca { width: 200px; }
 .icone { background: #fff2; color: #fff; font-weight: 800; min-width: 34px; }
 .icone:hover { background: #fff4; }
